@@ -1,0 +1,10 @@
+[project]
+dependencies = ["datasets>=4.2.0", "polars>=1.34.0"]
+description = "Add your description here"
+name = "ncku-srecruit-2025-test-cases"
+readme = "README.md"
+requires-python = ">=3.13"
+version = "0.1.0"
+
+[dependency-groups]
+dev = ["pytest>=8.4.2"]
