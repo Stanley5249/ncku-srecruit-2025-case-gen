@@ -52,11 +52,17 @@ def save_dataframe_to_parquet(df: DataFrame, path: Path) -> None:
 
 
 def main() -> None:
+    # P1: 50 MNIST samples with seed 42
     p1_df = generate_mnist_dataframe(seed=42, sample_size=50)
     print(p1_df)
-
     p1_path = Path("public/p1.parquet")
     save_dataframe_to_parquet(p1_df, p1_path)
+
+    # P2: 50 MNIST samples with seed 2025
+    p2_df = generate_mnist_dataframe(seed=2025, sample_size=50)
+    print(p2_df)
+    p2_path = Path("public/p2.parquet")
+    save_dataframe_to_parquet(p2_df, p2_path)
 
 
 if __name__ == "__main__":
