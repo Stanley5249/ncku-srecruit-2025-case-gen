@@ -6,7 +6,7 @@ import polars as pl
 import pytest
 from polars import DataFrame
 
-from main import generate_mnist_dataframe, save_dataframe_to_parquet
+from srecruit_case_gen.main import generate_mnist_dataframe, save_dataframe_to_parquet
 
 
 @pytest.fixture(scope="module")
