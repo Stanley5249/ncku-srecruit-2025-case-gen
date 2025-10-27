@@ -250,7 +250,7 @@ class TestOverflowEvaluation:
         df = generate_qsort_dataframe(42)
         result = with_qsort_overflow_evaluation(df)
 
-        expected_columns = {"index", "square_overflow", "sum_overflow"}
+        expected_columns = {"index", "count", "square_overflow", "sum_overflow"}
         assert set(result.schema.names()) == expected_columns
 
     def test_overflow_detection(self) -> None:
