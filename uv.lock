@@ -904,6 +904,15 @@ wheels = [
 ]
 
 [[package]]
+name = "sha0-py"
+version = "0.0.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/d6/5d/1adc0db119499d8839b6c1ff43612dc3f2e5a92749edb6f5a46aba7b1184/sha0_py-0.0.2.tar.gz", hash = "sha256:fab4a3172efe32dfb37abc97bb8611d0e0c861d146d6764dc004516cf77b155a", size = 4901, upload-time = "2024-12-15T07:15:24.251Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/04/55/4ff28450f3130477add8fa42f26d24510d107bbe4f139c22569ca3449c78/sha0_py-0.0.2-py3-none-any.whl", hash = "sha256:4dd641d9c9b609b39ba757682939d83ca2fa238db38a9d6942595d1a751480dc", size = 4794, upload-time = "2024-12-15T07:15:22.108Z" },
+]
+
+[[package]]
 name = "six"
 version = "1.17.0"
 source = { registry = "https://pypi.org/simple" }
@@ -928,6 +937,7 @@ source = { editable = "." }
 dependencies = [
     { name = "datasets", extra = ["vision"] },
     { name = "polars" },
+    { name = "sha0-py" },
 ]
 
 [package.dev-dependencies]
@@ -939,6 +949,7 @@ dev = [
 requires-dist = [
     { name = "datasets", extras = ["vision"], specifier = ">=4.3.0" },
     { name = "polars", specifier = ">=1.34.0" },
+    { name = "sha0-py", specifier = ">=0.0.2" },
 ]
 
 [package.metadata.requires-dev]
