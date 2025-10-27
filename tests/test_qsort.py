@@ -31,6 +31,15 @@ def series_l2_norm(s: pl.Series) -> Any:
     return np.linalg.norm(arr.astype(np.float64), ord=2, axis=1)
 
 
+def expr_l2_norm(col: pl.Expr) -> pl.Expr:
+    """Polars expression to compute Euclidean norm (L2) for a column of 3-element vectors."""
+    return col.map_batches(
+        series_l2_norm,
+        return_dtype=pl.Float64,
+        is_elementwise=True,
+    )
+
+
 class TestSphericalToCartesian:
     """Test spherical to Cartesian coordinate conversion."""
 
@@ -121,11 +130,7 @@ class TestGenerateQsortDataframe:
             .drop_nulls()
         )
 
-        exploded = exploded.with_columns(
-            distance=pl.col("output").map_batches(
-                series_l2_norm, return_dtype=pl.Float64
-            )
-        )
+        exploded = exploded.with_columns(distance=pl.col("output").pipe(expr_l2_norm))
 
         # For each case, verify distances are non-decreasing
         for case in exploded.partition_by("case_id", as_dict=True).values():
@@ -174,11 +179,7 @@ class TestGenerateQsortDataframe:
             unsafe_cases.select("index", "input")
             .explode("input")
             .drop_nulls()
-            .with_columns(
-                distance=pl.col("input").map_batches(
-                    series_l2_norm, return_dtype=pl.Float64
-                )
-            )
+            .with_columns(distance=pl.col("input").pipe(expr_l2_norm))
         )
 
         # Find max distance per case
@@ -199,11 +200,7 @@ class TestGenerateQsortDataframe:
             .select("index", "input")
             .explode("input")
             .drop_nulls()
-            .with_columns(
-                distance=pl.col("input").map_batches(
-                    series_l2_norm, return_dtype=pl.Float64
-                )
-            )
+            .with_columns(distance=pl.col("input").pipe(expr_l2_norm))
         )
 
         # Check if each group is sorted by distance

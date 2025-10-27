@@ -210,6 +210,7 @@ def with_qsort_overflow_evaluation(df: DataFrame) -> DataFrame:
             square=pl.col("input").map_batches(
                 series_square,
                 pl.Array(pl.Int64, 3),
+                is_elementwise=True,
             )
         )
         .with_columns(
