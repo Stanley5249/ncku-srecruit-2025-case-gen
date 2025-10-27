@@ -3,6 +3,7 @@ from pathlib import Path
 import polars as pl
 from polars import DataFrame
 
+from srecruit_case_gen.crc32 import expr_crc32
 from srecruit_case_gen.mnist import generate_mnist_dataframe
 from srecruit_case_gen.qsort import (
     generate_qsort_dataframe,
@@ -51,6 +52,7 @@ def main() -> None:
     # Add digest column
     p3_df = p3_df.with_columns(
         digest=pl.col("input").pipe(expr_sha0),
+        checksum=pl.col("input").pipe(expr_crc32),
     )
     print(p3_df)
 
