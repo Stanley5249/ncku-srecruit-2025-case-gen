@@ -194,12 +194,15 @@ def with_qsort_overflow_evaluation(df: DataFrame) -> DataFrame:
         df: DataFrame with 'input' column containing lists of 3D vertices as Array(Int32, 3)
 
     Returns:
-        DataFrame with added columns 'square_overflow' and 'sum_overflow'
+        DataFrame with added columns 'index', 'count', 'square_overflow', and 'sum_overflow'
     """
 
     return (
         df.lazy()
-        .with_row_index()
+        .with_columns(
+            pl.row_index(),
+            count=pl.col("input").list.len(),
+        )
         .explode("input")
         .drop_nulls("input")
         .with_columns(
@@ -216,6 +219,7 @@ def with_qsort_overflow_evaluation(df: DataFrame) -> DataFrame:
         )
         .group_by("index")
         .agg(
+            pl.col("count").first(),
             pl.col("square_overflow").sum(),
             pl.col("sum_overflow").sum(),
         )
