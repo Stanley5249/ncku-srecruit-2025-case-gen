@@ -3,6 +3,10 @@ from pathlib import Path
 from polars import DataFrame
 
 from srecruit_case_gen.mnist import generate_mnist_dataframe
+from srecruit_case_gen.qsort import (
+    generate_qsort_dataframe,
+    with_qsort_overflow_evaluation,
+)
 
 
 def save_dataframe_to_parquet(df: DataFrame, path: Path) -> None:
@@ -34,6 +38,17 @@ def main() -> None:
     print(p2_df)
     p2_path = Path("public/p2.parquet")
     save_dataframe_to_parquet(p2_df, p2_path)
+
+    # P3: 20 qsort test cases with seed 42
+    p3_df = generate_qsort_dataframe(seed=42)
+    print(p3_df)
+
+    # Analyze overflow risks
+    p3_analysis = with_qsort_overflow_evaluation(p3_df)
+    print(p3_analysis)
+
+    p3_path = Path("public/p3.parquet")
+    save_dataframe_to_parquet(p3_df, p3_path)
 
 
 if __name__ == "__main__":
