@@ -1,4 +1,6 @@
+from argparse import ArgumentParser
 from pathlib import Path
+from random import Random
 
 import polars as pl
 from polars import DataFrame
@@ -29,21 +31,68 @@ def save_dataframe_to_parquet(df: DataFrame, path: Path) -> None:
     print(f"✓ Saved to: {path}, File size: {size / 1024:,.2f} KiB")
 
 
+def get_parser() -> ArgumentParser:
+    """Create and return the argument parser for the CLI.
+
+    Returns:
+        ArgumentParser: Configured argument parser.
+    """
+    parser = ArgumentParser(
+        description="Generate test case datasets for NCKU Special Recruitment 2025"
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="Random seed for reproducibility (default: None for non-deterministic)",
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default="public",
+        help="Output directory for parquet files (default: public)",
+    )
+    parser.add_argument(
+        "--mode",
+        type=str,
+        default="public",
+        choices=["public"],
+        help="Generation mode (default: public)",
+    )
+    return parser
+
+
+def rand_seed(rng: Random) -> int:
+    return rng.randint(0, 2**31 - 1)
+
+
 def main() -> None:
-    # P1: 50 MNIST samples with seed 42
-    p1_df = generate_mnist_dataframe(seed=42, sample_size=50)
+    parser = get_parser()
+    args = parser.parse_args()
+
+    # Create output directory
+    output_dir = Path(args.output_dir)
+
+    # Initialize RNG
+    rng = Random(args.seed)
+
+    # P1: 50 MNIST samples
+    p1_seed = rand_seed(rng)
+    p1_df = generate_mnist_dataframe(p1_seed, sample_size=50)
     print(p1_df)
-    p1_path = Path("public/p1.parquet")
+    p1_path = output_dir / "p1.parquet"
     save_dataframe_to_parquet(p1_df, p1_path)
 
-    # P2: 50 MNIST samples with seed 2025
-    p2_df = generate_mnist_dataframe(seed=2025, sample_size=50)
+    # P2: 50 MNIST samples
+    p2_seed = rand_seed(rng)
+    p2_df = generate_mnist_dataframe(p2_seed, sample_size=50)
     print(p2_df)
-    p2_path = Path("public/p2.parquet")
+    p2_path = output_dir / "p2.parquet"
     save_dataframe_to_parquet(p2_df, p2_path)
 
-    # P3: 20 qsort test cases with seed 42
-    p3_df = generate_qsort_dataframe(seed=42)
+    # P3: 20 qsort test cases
+    p3_seed = rand_seed(rng)
+    p3_df = generate_qsort_dataframe(p3_seed)
 
     # Analyze overflow risks
     p3_analysis = with_qsort_overflow_evaluation(p3_df)
@@ -56,7 +105,7 @@ def main() -> None:
     )
     print(p3_df)
 
-    p3_path = Path("public/p3.parquet")
+    p3_path = output_dir / "p3.parquet"
     save_dataframe_to_parquet(p3_df, p3_path)
 
 
