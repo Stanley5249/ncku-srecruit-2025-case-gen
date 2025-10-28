@@ -74,7 +74,7 @@ def read_p1(path: Path) -> tuple[pl.DataFrame, P1Columns]:
 
     # Convert to Python dict with proper types
     columns: P1Columns = {
-        "image": [arr for arr in df["image"].to_list()],
+        "image": list(df["image"].to_numpy()),
         "label": df["label"].to_list(),
     }
 
