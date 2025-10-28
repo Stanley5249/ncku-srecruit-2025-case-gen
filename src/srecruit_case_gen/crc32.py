@@ -32,8 +32,4 @@ def expr_crc32(expr: pl.Expr) -> pl.Expr:
     Returns:
         pl.Expr: Expression that returns CRC32 checksum as UInt32.
     """
-    return expr.map_elements(
-        series_crc32,
-        pl.UInt32,
-        returns_scalar=True,
-    )
+    return expr.map_elements(series_crc32, pl.UInt32)

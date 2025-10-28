@@ -40,8 +40,4 @@ def expr_sha0(expr: pl.Expr) -> pl.Expr:
     Returns:
         pl.Expr: Expression that returns SHA-0 digest as binary.
     """
-    return expr.map_elements(
-        series_sha0,
-        pl.Binary,
-        returns_scalar=True,
-    )
+    return expr.map_elements(series_sha0, pl.Binary)
