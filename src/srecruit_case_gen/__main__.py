@@ -49,8 +49,8 @@ def get_parser() -> ArgumentParser:
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default="public",
-        help="Output directory for parquet files (default: public)",
+        default=Path("data/public"),
+        help="Output directory for parquet files (default: data/public)",
     )
     parser.add_argument(
         "--mode",

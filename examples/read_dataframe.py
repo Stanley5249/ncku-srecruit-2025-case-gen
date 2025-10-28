@@ -9,8 +9,8 @@ from pathlib import Path
 from typing import TypedDict
 
 import numpy as np
-from numpy.typing import NDArray
 import polars as pl
+from numpy.typing import NDArray
 
 
 # Type definitions for column data
@@ -156,8 +156,8 @@ def main() -> None:
     parser.add_argument(
         "--data-dir",
         type=Path,
-        default=Path("public"),
-        help="Directory containing parquet files (default: public)",
+        default=Path("data/public"),
+        help="Directory containing parquet files (default: data/public)",
     )
     parser.add_argument(
         "--preview",
