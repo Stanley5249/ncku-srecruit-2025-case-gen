@@ -5,7 +5,7 @@ from pathlib import Path
 import polars as pl
 from polars import DataFrame
 
-from srecruit_case_gen.main import save_dataframe_to_parquet
+from srecruit_case_gen.__main__ import save_dataframe_to_parquet
 
 
 def test_save_parquet(tmp_path: Path, mnist_df: DataFrame) -> None:
