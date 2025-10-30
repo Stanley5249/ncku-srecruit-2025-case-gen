@@ -11,6 +11,11 @@ from polars import DataFrame
 type Coord3DType = tuple[int, int, int]
 type Coord3DListType = list[Coord3DType]
 
+# Limit vertices per case to a safe value. Historically this was derived from
+# a 2KB / 12 bytes-per-vertex estimate (~170), but experiments showed issues
+# near that edge so we choose a conservative fixed limit.
+MAX_VERTEX_COUNT = 150
+
 SAFE_RADIUS = sqrt(2**31 - 1)  # ~46340.95
 
 Coord3DList = pl.List(pl.Array(pl.Int32, 3))
@@ -112,26 +117,46 @@ def rand_swap(rng: random.Random, li: Coord3DListType, num_swaps: int) -> None:
         li[i], li[j] = li[j], li[i]
 
 
+def ilinspace(start: int, end: int, num: int) -> list[int]:
+    """Integer linspace from start to end with num elements.
+
+    Args:
+        start: The first integer value.
+        end: The last integer value.
+        num: Number of points to generate. If ``num`` == 1, returns ``[start]``.
+
+    Returns:
+        A list of ``num`` integers linearly spaced between ``start`` and ``end``.
+    """
+    if num == 1:
+        return [start]
+    step = (end - start) / (num - 1)
+    return [round(start + step * i) for i in range(num)]
+
+
 def generate_qsort_dataframe(seed: int | None) -> DataFrame:
     """Generate test cases for qsort with 3D vertices.
 
-    Each case is a list of 3D vertices (x, y, z) where each coordinate is int32.
-    The size of each case is bounded by 2KB in C representation.
+    The generator produces multiple test cases, each a list of 3D vertices
+    (tuples of three int32 coordinates). The per-case vertex count is
+    capped by ``MAX_VERTEX_COUNT`` (a conservative fixed limit). Generated
+    cases include a mix of small and full-size lists, some with coordinates
+    that may overflow 32-bit arithmetic and some arranged to exercise
+    worst-case quicksort behavior.
 
-    In C, each vertex is 3 * sizeof(int32_t) = 12 bytes.
-    So max vertices per case = 2048 / 12 ≈ 170 vertices.
-
-    Generates 20 test cases:
-    - 6 cases without overflow (0, 34, 68, 102, 136, 170 elements)
-    - 6 cases with possible overflow (28, 56, 84, 112, 140, 168 unsafe vertices in 170 total)
-    - 4 cases nearly reversed order (170 elements)
-    - 4 cases to trigger qsort worst-case (170 elements)
+    Tests and callers should treat the specific random contents as
+    non-deterministic unless a seed is provided. The function guarantees
+    structural invariants such as the presence of "input" and "output"
+    columns and that the "output" lists are the per-case sorted versions
+    of the corresponding "input" lists.
 
     Args:
-        seed (int | None): Random seed for reproducibility.
+        seed: Optional random seed to make generation deterministic.
 
     Returns:
-        DataFrame: DataFrame with 'input' and 'sorted' columns containing test cases.
+        A Polars ``DataFrame`` with two columns:
+            - ``input``: list of 3-int32 tuples (unsorted test case)
+            - ``output``: list of 3-int32 tuples sorted by Euclidean distance
     """
 
     rng = random.Random(seed)
@@ -139,17 +164,15 @@ def generate_qsort_dataframe(seed: int | None) -> DataFrame:
     qsort_cases: list[Coord3DListType] = []
 
     # 6 cases without overflow
-    # 0, 34, 68, 102, 136, 170 elements
     # Random ordered
-    for n in [0, 34, 68, 102, 136, 170]:
+    for n in ilinspace(0, MAX_VERTEX_COUNT, 6):
         li = [rand_vertex_safe(rng) for _ in range(n)]
         qsort_cases.append(li)
 
     # 6 cases with possible overflow
-    # 170 elements with 28, 56, 84, 112, 140, 168 elements that may overflow
     # Random order
-    for n in [28, 56, 84, 112, 140, 168]:
-        li = [rand_vertex_safe(rng) for _ in range(170 - n)]
+    for n in ilinspace(0, MAX_VERTEX_COUNT, 7)[1:]:
+        li = [rand_vertex_safe(rng) for _ in range(MAX_VERTEX_COUNT - n)]
         li += [rand_vertex_unsafe(rng) for _ in range(n)]
         rng.shuffle(li)
         qsort_cases.append(li)
@@ -157,7 +180,7 @@ def generate_qsort_dataframe(seed: int | None) -> DataFrame:
     # 4 cases of nearly reversed order
     # 170 elements
     for _ in range(4):
-        li = [rand_vertex_safe(rng) for _ in range(170)]
+        li = [rand_vertex_safe(rng) for _ in range(MAX_VERTEX_COUNT)]
         li.sort(key=vertex_key, reverse=True)
         rand_swap(rng, li, 1)
         qsort_cases.append(li)
@@ -165,11 +188,15 @@ def generate_qsort_dataframe(seed: int | None) -> DataFrame:
     # 4 cases to trigger qsort worst-case
     # 170 elements
     for _ in range(4):
-        li = [rand_vertex_safe(rng) for _ in range(170)]
+        li = [rand_vertex_safe(rng) for _ in range(MAX_VERTEX_COUNT)]
         li.sort(key=vertex_key)
         li = qsort_killer(li)
         rand_swap(rng, li, 1)
         qsort_cases.append(li)
+
+    # remove duplicate keys to ensure unique sorting order
+    for i, li in enumerate(qsort_cases):
+        qsort_cases[i] = list({vertex_key(vertex): vertex for vertex in li}.values())
 
     qsort_input = pl.Series("input", qsort_cases, Coord3DList)
 

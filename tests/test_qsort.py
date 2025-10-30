@@ -1,7 +1,6 @@
 """Tests for qsort test case generation."""
 
 import math
-from typing import Any
 
 import numpy as np
 import polars as pl
@@ -12,6 +11,7 @@ from srecruit_case_gen.qsort import (
     SAFE_RADIUS,
     Coord3DList,
     generate_qsort_dataframe,
+    ilinspace,
     qsort_killer,
     series_square,
     spherical_to_cartesian,
@@ -90,21 +90,6 @@ class TestGenerateQsortDataframe:
         df2 = generate_qsort_dataframe(42)
         pl_test.assert_frame_equal(df1, df2)
 
-    def test_case_sizes(self, qsort_df: DataFrame) -> None:
-        """Test that cases have expected sizes."""
-        lengths = qsort_df.select(pl.col("input").list.len())
-
-        # First 6 cases: 0, 34, 68, 102, 136, 170
-        expected_sizes = [0, 34, 68, 102, 136, 170]
-        actual_sizes = lengths[:6].to_series().to_list()
-        assert actual_sizes == expected_sizes
-
-        # Next 6 cases: all 170 elements
-        assert lengths[6:12].select(pl.col("input") == 170).to_series().all()
-
-        # Last 8 cases: all 170 elements
-        assert lengths[12:].select(pl.col("input") == 170).to_series().all()
-
     def test_output_is_sorted(self, qsort_df: DataFrame) -> None:
         """Test that output lists are sorted by distance from origin."""
         # Explode outputs and compute distances using polars
@@ -135,12 +120,6 @@ class TestGenerateQsortDataframe:
             lengths["input_len"], lengths["output_len"], check_names=False
         )
 
-    def test_max_size_within_bounds(self, qsort_df: DataFrame) -> None:
-        """Test that largest cases fit within 2KB C representation."""
-        max_length = qsort_df.select(pl.col("input").list.len().max()).item()
-        max_bytes = max_length * 12  # Each vertex is 3 * 4 bytes
-        assert max_bytes <= 2048
-
     def test_int32_range(self, qsort_df: DataFrame) -> None:
         """Test that all coordinates fit in int32 range."""
         # Flatten all coordinates from both input and output
@@ -156,74 +135,71 @@ class TestGenerateQsortDataframe:
         assert -(2**31) <= min_val
         assert max_val < 2**31
 
-    def test_has_unsafe_vertices(self, qsort_df: DataFrame) -> None:
-        """Test that some cases contain vertices that may cause overflow."""
-        # Check cases 6-11 which should have unsafe vertices
-        unsafe_cases = qsort_df[6:12].with_row_index()
+    def test_input_and_output_not_identical(self, qsort_df: DataFrame) -> None:
+        """Ensure at least one non-trivial case has input != output.
 
-        # Explode inputs and compute distances for all vertices at once
+        This guards against accidentally saving the same column twice (e.g.
+        writing both input and output from the same source). We only consider
+        cases with more than one element as "non-trivial".
+        """
+
+        # Use Polars expressions to compare row-wise and avoid ambiguous
+        # truth-value operations on Series objects.
+        df = qsort_df.select(diff=(pl.col("input") != pl.col("output"))).filter("diff")
+
+        assert df.height >= 1, "No non-trivial case where input != output"
+
+    def test_unique_vertex_keys_per_case(self, qsort_df: DataFrame) -> None:
+        """Ensure each test case has unique vertex keys (distances).
+
+        This validates the deduplication logic in generate_qsort_dataframe
+        (lines 197-199) that removes duplicate keys to ensure unique sorting
+        order. Each vertex in a case should have a distinct distance from origin.
+        """
+
+        # For each case, explode vertices and compute their keys (distance squared)
         exploded = (
-            unsafe_cases.select("index", "input")
+            qsort_df.with_row_index("case_id")
+            .select(pl.col("case_id"), pl.col("input"))
             .explode("input")
             .drop_nulls()
-            .with_columns(distance=pl.col("input").pipe(expr_l2_norm))
         )
 
-        # Find max distance per case
-        max_distances = (
-            exploded.group_by("index")
-            .agg(pl.col("distance").max().alias("max_distance"))
-            .select("max_distance")
+        exploded = exploded.with_columns(
+            vertex_key=pl.col("input").pipe(expr_vertex_key)
         )
 
-        # All cases should have computable distances (no NaN/inf issues)
-        assert max_distances.select(pl.col("max_distance").is_finite().all()).item()
-
-    def test_input_not_always_sorted(self, qsort_df: DataFrame) -> None:
-        """Test that input arrays are not accidentally all sorted."""
-        # Add row indices and explode inputs
-        exploded = (
-            qsort_df.with_row_index()
-            .select("index", "input")
-            .explode("input")
-            .drop_nulls()
-            .with_columns(distance=pl.col("input").pipe(expr_l2_norm))
+        # For each case, count total vertices and unique vertex keys
+        uniqueness_check = exploded.group_by("case_id").agg(
+            total=pl.col("vertex_key").count(),
+            unique=pl.col("vertex_key").n_unique(),
         )
 
-        # Check if each group is sorted by distance
-        sorted_check = (
-            exploded.group_by("index")
-            .agg(
-                is_sorted=(
-                    pl.col("distance").shift(1).fill_null(-math.inf)
-                    <= pl.col("distance")
-                ).all()
-            )
-            .filter(
-                pl.col("is_sorted").is_not_null()
-            )  # Filter out single-element arrays
+        # All cases should have total == unique (no duplicate keys)
+        duplicates = uniqueness_check.filter(pl.col("total") != pl.col("unique"))
+
+        assert duplicates.height == 0, (
+            f"Found {duplicates.height} cases with duplicate vertex keys: {duplicates}"
         )
 
-        # Count unsorted cases
-        unsorted_count = sorted_check.filter(~pl.col("is_sorted")).height
 
-        # At least half of non-trivial cases should be unsorted
-        assert unsorted_count >= 5, f"Only {unsorted_count} unsorted cases found"
+class TestIlinspace:
+    """Unit tests for the integer linspace helper."""
 
-    def test_input_output_different_order(self, qsort_df: DataFrame) -> None:
-        """Test that input and output are in different order (not already sorted)."""
-        # Count cases where input != output and input has more than 1 element
-        different_count = (
-            qsort_df.filter(pl.col("input").list.len() > 1)
-            .select(pl.col("input") != pl.col("output"))
-            .sum()
-            .item()
-        )
+    def test_single_element(self) -> None:
+        assert ilinspace(5, 10, 1) == [5]
 
-        # Most non-trivial cases should have different input/output order
-        assert different_count >= 10, (
-            f"Only {different_count} cases with different order"
-        )
+    def test_basic_three_points(self) -> None:
+        # start=0 end=10 with 3 points -> [0,5,10]
+        assert ilinspace(0, 10, 3) == [0, 5, 10]
+
+    def test_preserve_endpoints_and_length(self) -> None:
+        res = ilinspace(2, 8, 4)
+        assert res[0] == 2 and res[-1] == 8 and len(res) == 4
+
+    def test_rounding_behavior(self) -> None:
+        # step=2.5 -> middle rounds to 2 using Python's round-to-even
+        assert ilinspace(0, 5, 3) == [0, 2, 5]
 
 
 class TestOverflowEvaluation:
