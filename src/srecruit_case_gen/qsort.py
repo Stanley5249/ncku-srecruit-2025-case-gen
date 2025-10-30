@@ -1,7 +1,7 @@
 """Generate test cases for qsort with 3D vertices."""
 
 import random
-from math import cos, hypot, log2, pi, sin, sqrt
+from math import cos, log2, pi, sin, sqrt
 from typing import Any
 
 import numpy as np
@@ -77,9 +77,13 @@ def rand_vertex_unsafe(rng: random.Random) -> Coord3DType:
     return rand_vertex_from_radius(rng, radius)
 
 
-def vertex_key(vertex: Coord3DType) -> float:
-    """Distance from origin to the vertex."""
-    return hypot(*vertex)
+def vertex_key(vertex: Coord3DType) -> int:
+    """Relative scale for sorting vertices by distance from origin.
+
+    Not always equivalent to Euclidean distance, but sufficient for ordering.
+    """
+    x, y, z = vertex
+    return x * x + y * y + z * z
 
 
 def qsort_killer(li: Coord3DListType) -> Coord3DListType:

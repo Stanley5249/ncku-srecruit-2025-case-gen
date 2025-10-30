@@ -20,24 +20,10 @@ from srecruit_case_gen.qsort import (
 )
 
 
-def series_l2_norm(s: pl.Series) -> Any:
-    """Compute Euclidean norm (L2) for a Series of 3-element vectors.
-
-    This helper is used with Polars' map_batches to convert a series of
-    3-element arrays into a 1D numpy array of distances.
-    """
-    arr = s.to_numpy()
-    # Ensure we compute in float64 for numeric stability
-    return np.linalg.norm(arr.astype(np.float64), ord=2, axis=1)
-
-
-def expr_l2_norm(col: pl.Expr) -> pl.Expr:
-    """Polars expression to compute Euclidean norm (L2) for a column of 3-element vectors."""
-    return col.map_batches(
-        series_l2_norm,
-        return_dtype=pl.Float64,
-        is_elementwise=True,
-    )
+def expr_vertex_key(col: pl.Expr) -> pl.Expr:
+    """Polars expression to compute vertex key"""
+    col = col.cast(pl.Array(pl.Int64, 3))
+    return col.arr.get(0) ** 2 + col.arr.get(1) ** 2 + col.arr.get(2) ** 2
 
 
 class TestSphericalToCartesian:
@@ -63,13 +49,12 @@ class TestSphericalToCartesian:
 
 
 class TestVertexKey:
-    """Test vertex distance calculation."""
+    """Test vertex relative scale calculation."""
 
-    def test_basic_distances(self) -> None:
-        """Test distance calculation for common cases."""
-        assert vertex_key((0, 0, 0)) == 0.0
-        assert vertex_key((3, 4, 0)) == 5.0
-        assert vertex_key((-3, -4, 0)) == 5.0
+    def test_scale_values(self) -> None:
+        """Test scale calculation for common cases."""
+        assert vertex_key((0, 0, 0)) == 0
+        assert vertex_key((3, 4, 0)) == 25
 
 
 class TestQsortKiller:
@@ -130,13 +115,15 @@ class TestGenerateQsortDataframe:
             .drop_nulls()
         )
 
-        exploded = exploded.with_columns(distance=pl.col("output").pipe(expr_l2_norm))
+        exploded = exploded.with_columns(
+            distance=pl.col("output").pipe(expr_vertex_key)
+        )
 
         # For each case, verify distances are non-decreasing
         for case in exploded.partition_by("case_id", as_dict=True).values():
             dists = case["distance"].to_numpy()
             if len(dists) > 1:
-                assert np.allclose(dists[:-1], np.sort(dists[:-1]), rtol=1e-9)
+                assert np.all(dists[:-1] <= dists[1:])
 
     def test_input_output_same_length(self, qsort_df: DataFrame) -> None:
         """Test that input and output have same lengths."""
