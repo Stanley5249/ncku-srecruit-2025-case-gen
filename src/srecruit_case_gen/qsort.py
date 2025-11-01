@@ -110,7 +110,12 @@ def qsort_killer(li: Coord3DListType) -> Coord3DListType:
 
 def rand_swap(rng: random.Random, li: Coord3DListType, num_swaps: int) -> None:
     """Randomly swap elements in the array to introduce disorder."""
+
     ub = len(li) - 1
+
+    if ub < 1:
+        return
+
     for _ in range(num_swaps):
         i = rng.randint(0, ub)
         j = rng.randint(0, ub)
