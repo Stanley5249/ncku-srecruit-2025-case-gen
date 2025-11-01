@@ -123,10 +123,10 @@ def ilinspace(start: int, end: int, num: int) -> list[int]:
     Args:
         start: The first integer value.
         end: The last integer value.
-        num: Number of points to generate. If ``num`` == 1, returns ``[start]``.
+        num: Number of points to generate. If `num` == 1, returns `[start]`.
 
     Returns:
-        A list of ``num`` integers linearly spaced between ``start`` and ``end``.
+        A list of `num` integers linearly spaced between `start` and `end`.
     """
     if num == 1:
         return [start]
@@ -139,7 +139,7 @@ def generate_qsort_dataframe(seed: int | None) -> DataFrame:
 
     The generator produces multiple test cases, each a list of 3D vertices
     (tuples of three int32 coordinates). The per-case vertex count is
-    capped by ``MAX_VERTEX_COUNT`` (a conservative fixed limit). Generated
+    capped by `MAX_VERTEX_COUNT` (a conservative fixed limit). Generated
     cases include a mix of small and full-size lists, some with coordinates
     that may overflow 32-bit arithmetic and some arranged to exercise
     worst-case quicksort behavior.
@@ -154,9 +154,9 @@ def generate_qsort_dataframe(seed: int | None) -> DataFrame:
         seed: Optional random seed to make generation deterministic.
 
     Returns:
-        A Polars ``DataFrame`` with two columns:
-            - ``input``: list of 3-int32 tuples (unsorted test case)
-            - ``output``: list of 3-int32 tuples sorted by Euclidean distance
+        A Polars `DataFrame` with two columns:
+            - "input": list of 3-int32 tuples (unsorted test case)
+            - "output": list of 3-int32 tuples sorted by Euclidean distance
     """
 
     rng = random.Random(seed)
