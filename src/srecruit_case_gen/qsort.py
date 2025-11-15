@@ -1,6 +1,7 @@
 """Generate test cases for qsort with 3D vertices."""
 
 import random
+from itertools import islice, repeat
 from math import cos, log2, pi, sin, sqrt
 from typing import Any
 
@@ -168,43 +169,40 @@ def generate_qsort_dataframe(seed: int | None) -> DataFrame:
 
     qsort_cases: list[Coord3DListType] = []
 
-    # 6 cases without overflow
-    # Random ordered
-    for n in ilinspace(0, MAX_VERTEX_COUNT, 6):
-        li = [rand_vertex_safe(rng) for _ in range(n)]
+    it = iter(ilinspace(1, MAX_VERTEX_COUNT, 10))
+
+    for i in islice(it, 5):
+        li = [rand_vertex_safe(rng) for _ in range(i)]
         qsort_cases.append(li)
 
-    # 6 cases with possible overflow
-    # Random order
-    for n in ilinspace(0, MAX_VERTEX_COUNT, 7)[1:]:
-        li = [rand_vertex_safe(rng) for _ in range(MAX_VERTEX_COUNT - n)]
-        li += [rand_vertex_unsafe(rng) for _ in range(n)]
-        rng.shuffle(li)
+    for i in islice(it, 5):
+        li = [rand_vertex_unsafe(rng) for _ in range(i)]
         qsort_cases.append(li)
 
-    # 4 cases of nearly reversed order
-    # 170 elements
-    for _ in range(4):
-        li = [rand_vertex_safe(rng) for _ in range(MAX_VERTEX_COUNT)]
-        li.sort(key=vertex_key, reverse=True)
-        rand_swap(rng, li, 1)
+    for i in repeat(MAX_VERTEX_COUNT, 5):
+        li = [rand_vertex_safe(rng) for _ in range(i)]
         qsort_cases.append(li)
 
-    # 4 cases to trigger qsort worst-case
-    # 170 elements
-    for _ in range(4):
-        li = [rand_vertex_safe(rng) for _ in range(MAX_VERTEX_COUNT)]
-        li.sort(key=vertex_key)
-        li = qsort_killer(li)
-        rand_swap(rng, li, 1)
+    for i in repeat(MAX_VERTEX_COUNT, 5):
+        li = [rand_vertex_unsafe(rng) for _ in range(i)]
         qsort_cases.append(li)
 
-    # remove duplicate keys to ensure unique sorting order
+    # Remove duplicate keys to ensure unique sorting order
     for i, li in enumerate(qsort_cases):
-        qsort_cases[i] = list({vertex_key(vertex): vertex for vertex in li}.values())
+        uniq = {vertex_key(vertex): vertex for vertex in li}
+        qsort_cases[i] = list(uniq.values())
+
+    # Create worst-case arrangements for qsort
+    for i, li in enumerate(qsort_cases):
+        li.sort(key=vertex_key, reverse=True)
+        worst = qsort_killer(li)
+        # Introduce some randomness to prevent predictability
+        rand_swap(rng, worst, 1)
+        qsort_cases[i] = worst
 
     qsort_input = pl.Series("input", qsort_cases, Coord3DList)
 
+    # Create sorted outputs in-place
     for li in qsort_cases:
         li.sort(key=vertex_key)
 
